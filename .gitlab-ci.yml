@@ -7,6 +7,11 @@ variables:
   DOCKER_HOST: tcp://docker:2375
   DOCKER_TLS_CERTDIR: ""
   DOCKER_DRIVER: overlay2
+  # PUSH_VULTR=true → también publica en lax.vultrcr.com/omnileads.
+  # DOCKER_REGISTRY=vultr → solo Vultr (sin Docker Hub).
+  PUSH_VULTR: ""
+  DOCKER_REGISTRY: ""
+  VULTR_REGISTRY: "lax.vultrcr.com/omnileads"
 
 services:
   - name: docker:dind
@@ -23,17 +28,64 @@ services:
     - ls -l ${DOCKERFILE_PATH}
     - docker buildx build --file=${DOCKERFILE_PATH} --tag=${IMAGE_NAME} ${BUILD_CONTEXT}
     - |-
-      echo "Pushing image ${IMAGE_NAME}..."
-      if [ "${CI_COMMIT_BRANCH}" == "main" ]; then
-        echo "${DOCKER_SECRET}" | docker login --username "${DOCKER_USERNAME}" --password-stdin
-        IMAGE_VERSION="$(date +%Y%m%d)-${CI_COMMIT_SHORT_SHA}"
-        docker tag ${IMAGE_NAME} docker.io/omnileads/${IMAGE_NAME}:$IMAGE_VERSION
-        docker push docker.io/omnileads/${IMAGE_NAME}:$IMAGE_VERSION
-      else
-        echo "${DOCKER_PASSWORD}" | docker login --username "${DOCKER_USER}" --password-stdin
-        IMAGE_VERSION="$(date +%Y%m%d)-${CI_COMMIT_SHORT_SHA}"
-        docker tag ${IMAGE_NAME} docker.io/freetechsolutions/${IMAGE_NAME}:$IMAGE_VERSION
-        docker push docker.io/freetechsolutions/${IMAGE_NAME}:$IMAGE_VERSION
+      set -eu
+      IMAGE_VERSION="$(date +%Y%m%d)-${CI_COMMIT_SHORT_SHA}"
+      WANT_DOCKERHUB="true"
+      WANT_VULTR="false"
+      case "${DOCKER_REGISTRY:-}" in
+        vultr)
+          WANT_DOCKERHUB="false"
+          WANT_VULTR="true"
+          ;;
+        ""|dockerhub)
+          WANT_DOCKERHUB="true"
+          ;;
+        *)
+          echo "ERROR: DOCKER_REGISTRY debe ser vacío, 'dockerhub' o 'vultr'."
+          exit 1
+          ;;
+      esac
+      if [ "${PUSH_VULTR:-}" = "true" ]; then
+        WANT_VULTR="true"
+      fi
+
+      PUSHED="false"
+
+      if [ "${WANT_DOCKERHUB}" = "true" ]; then
+        if [ "${CI_COMMIT_BRANCH}" = "main" ]; then
+          echo "${DOCKER_SECRET}" | docker login --username "${DOCKER_USERNAME}" --password-stdin
+          docker tag "${IMAGE_NAME}" "docker.io/omnileads/${IMAGE_NAME}:${IMAGE_VERSION}"
+          docker push "docker.io/omnileads/${IMAGE_NAME}:${IMAGE_VERSION}"
+          echo "Publicado: docker.io/omnileads/${IMAGE_NAME}:${IMAGE_VERSION}"
+        else
+          echo "${DOCKER_PASSWORD}" | docker login --username "${DOCKER_USER}" --password-stdin
+          docker tag "${IMAGE_NAME}" "docker.io/freetechsolutions/${IMAGE_NAME}:${IMAGE_VERSION}"
+          docker push "docker.io/freetechsolutions/${IMAGE_NAME}:${IMAGE_VERSION}"
+          echo "Publicado: docker.io/freetechsolutions/${IMAGE_NAME}:${IMAGE_VERSION}"
+        fi
+        PUSHED="true"
+      fi
+
+      if [ "${WANT_VULTR}" = "true" ]; then
+        VULTR_SECRET="${VULTR_CR_PASSWORD:-${VULTR_CR_API_KEY:-}}"
+        if [ -z "${VULTR_CR_USERNAME:-}" ] || [ -z "${VULTR_SECRET}" ]; then
+          echo "ERROR: Faltan credenciales Vultr (VULTR_CR_USERNAME / VULTR_CR_PASSWORD o VULTR_CR_API_KEY)."
+          exit 1
+        fi
+        VULTR_REGISTRY="${VULTR_REGISTRY:-lax.vultrcr.com/omnileads}"
+        VULTR_REGISTRY="${VULTR_REGISTRY%/}"
+        VULTR_REGISTRY_HOST="${VULTR_REGISTRY%%/*}"
+        VULTR_FULL_TAG="${VULTR_REGISTRY}/${IMAGE_NAME}:${IMAGE_VERSION}"
+        echo "${VULTR_SECRET}" | docker login "${VULTR_REGISTRY_HOST}" --username "${VULTR_CR_USERNAME}" --password-stdin
+        docker tag "${IMAGE_NAME}" "${VULTR_FULL_TAG}"
+        docker push "${VULTR_FULL_TAG}"
+        echo "Publicado: ${VULTR_FULL_TAG}"
+        PUSHED="true"
+      fi
+
+      if [ "${PUSHED}" != "true" ]; then
+        echo "ERROR: ningún destino de push configurado."
+        exit 1
       fi
   rules:
     - if: '$CI_COMMIT_REF_NAME =~ /build/'

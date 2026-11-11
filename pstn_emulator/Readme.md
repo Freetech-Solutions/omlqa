@@ -30,10 +30,13 @@ Con respecto al URL de registracion se debe considerar si se va a registrar desd
 
 ## Llamadas salientes:
 
-Dependiendo de la variable de entorno "INBOUND_CALL_MODE" cada llamada recibida sera procesada de acuerdo a:
+Dependiendo de la variable de entorno "INBOUND_CALL_MODE" (compose: `PSTN_EMULATOR_MODE`) cada llamada recibida sera procesada de acuerdo a:
 
 - **default**: se atienden el 100% de las llamadas.
 - **dial2softphone**: se mandan el 100% de las llamadas hacia el softphone de testing.
+- **test_dialer**: 100% Answer; ~25% shortcall / ~25% music-only / ~50% hola+music (soak AMD/simple).
+- **prod_dialer**: mix outbound típico entre números limpios (BUSY SIP lo hace Kamailio QA con prefijos `08x`/`09x`):
+  - ~20% music-only (AMD), ~35% NOANSWER, ~3% CONGESTION, ~7% SHORTCALL, ~35% humano (+hola).
 - **ans_busy**: se atienden el 50% de las llamadas, mientras que se devuelve BUSY al otro 50%.
 - **ans_busy_congestion_noans**: se atienden el 25% de las llamadas, mientras que el otro 25% da BUSY, 25% CONGESTION y 25 NO ANSWER.
 - **advanced**: en esta modalidad se procesan las llamadas de acuerdo a digito final:
@@ -49,6 +52,8 @@ Si termina en:
 
 En el modo default puede marcar al 1234567 para que se envie la llamada hacia el Softphone.
 
+Tip dialer QA: base de contactos con ~40-50% prefijos `08x`/`09x` + resto limpios, y `PSTN_EMULATOR_MODE=prod_dialer`.
+
 ## Llamadas entrantes:
 
 Se pueden generar llamadas entrantes hacia OMniLeads utilizando el softphone IAX2 o bien generando desde la linea de comandos. 
@@ -60,6 +65,16 @@ Se pueden generar llamadas entrantes hacia OMniLeads utilizando el softphone IAX
 ```
 docker exec -it oml-pstn-emulator sipp -sn uac pbxemulator:5070 -s test -m 1 -r 1 -d 60000 -l 1
 ```
+
+Duración de música del lado llamante (tras Answer en OML), vía prefijo SIPP antes del DID:
+
+| SIPP `-s` | Música |
+|-----------|--------|
+| `99901177660010` | full (default) |
+| `9991501177660010` | 15 segundos |
+| `9992701177660010` | 27 segundos |
+
+Con docker-compose: `./oml_manage.sh inbound-call 01177660010 1 0 27` (último arg: `15` \| `27` \| `full`).
 
 ## Deploy
 

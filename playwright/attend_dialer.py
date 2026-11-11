@@ -16,8 +16,12 @@ def main() -> None:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
             headless=False,
+            handle_sigint=False,
+            handle_sigterm=False,
+            handle_sighup=False,
             args=[
                 "--use-fake-ui-for-media-stream",
+                "--use-fake-device-for-media-stream",
                 "--autoplay-policy=no-user-gesture-required",
             ],
         )
@@ -40,11 +44,28 @@ def main() -> None:
             pass
 
         page.locator("#numberToCall").wait_for(state="visible", timeout=60_000)
-        print("Sesión abierta. Cerrá el navegador o presioná Ctrl+C para salir.")
+        print("Sesión abierta. Cerrá el navegador o presioná Ctrl+C para hacer logout y salir.")
         try:
             page.wait_for_event("close", timeout=0)
         except KeyboardInterrupt:
-            pass
+            print("\nHaciendo logout del agente...")
+            try:
+                if not page.is_closed():
+                    dropdown = page.locator("#dropdownUser")
+                    if dropdown.count() > 0 and dropdown.is_visible():
+                        dropdown.click(timeout=2000)
+                    logout_btn = page.locator(
+                        "#logout, a[href*='/agente/logout/'], a[href*='/accounts/logout/']"
+                    ).first
+                    if logout_btn.count() > 0:
+                        logout_btn.click(force=True, timeout=3000)
+                        page.wait_for_load_state("domcontentloaded", timeout=10_000)
+                    else:
+                        page.goto(f"{APP_ORIGIN.rstrip('/')}/agente/logout/", timeout=10_000)
+                    page.wait_for_timeout(300)
+                    print(f"[LOGOUT] {USERNAME} desconectado.")
+            except Exception as e:
+                print(f"[WARN] No se pudo completar logout de {USERNAME}: {e}")
         finally:
             browser.close()
 

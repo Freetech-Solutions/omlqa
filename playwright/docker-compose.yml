@@ -1,0 +1,43 @@
+services:
+  agent-swarm-1:
+    image: mcr.microsoft.com/playwright/python:v1.50.0-noble
+    working_dir: /app
+    volumes:
+      - .:/app
+    ipc: host # Crítico para que Chromium no colapse por /dev/shm con decenas de contextos WebRTC
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    environment:
+      - OML_ORIGIN=${OML_ORIGIN:-https://omnileads.sephir.tech}
+      - AGENT_PREFIX=${AGENT_PREFIX:-ag}
+      - AGENT_START=${AGENT_START_1:-1}
+      - AGENT_COUNT=${AGENT_COUNT_1:-50}
+      - OML_PASSWORD=${OML_PASSWORD:-098098ZZZ}
+      - CONTEXTS_PER_BROWSER=${CONTEXTS_PER_BROWSER:-25}
+      - LOGIN_CONCURRENCY=${LOGIN_CONCURRENCY:-8}
+    command: >
+      bash -c "pip install --quiet playwright && python swarm_agents.py"
+
+  agent-swarm-2:
+    image: mcr.microsoft.com/playwright/python:v1.50.0-noble
+    profiles: ["100"]
+    working_dir: /app
+    volumes:
+      - .:/app
+    ipc: host
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    environment:
+      - OML_ORIGIN=${OML_ORIGIN:-https://omnileads.sephir.tech}
+      - AGENT_PREFIX=${AGENT_PREFIX:-ag}
+      - AGENT_START=${AGENT_START_2:-51}
+      - AGENT_COUNT=${AGENT_COUNT_2:-50}
+      - OML_PASSWORD=${OML_PASSWORD:-098098ZZZ}
+      - CONTEXTS_PER_BROWSER=${CONTEXTS_PER_BROWSER:-25}
+      - LOGIN_CONCURRENCY=${LOGIN_CONCURRENCY:-8}
+    command: >
+      bash -c "pip install --quiet playwright && python swarm_agents.py"
