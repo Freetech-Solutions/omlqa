@@ -26,6 +26,8 @@ chown -R ${ASTERISK_USER}: /var/log/asterisk \
                            /var/lib/asterisk \
                            /var/run/asterisk \
                            /var/spool/asterisk \
+                           /usr/share/asterisk/sounds \
+                           /usr/share/asterisk/agi-bin \
                            /etc/asterisk; \
 
 
