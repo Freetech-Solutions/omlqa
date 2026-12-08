@@ -1,0 +1,19 @@
+services:
+  pbxemulator:
+    image: ${PSTN_EMULATOR_IMG:-omnileads/pstn_emulator:20260317-4a8510d1}
+    container_name: pbxemulator
+    network_mode: host
+    environment:
+      INBOUND_CALL_MODE: ${INBOUND_CALL_MODE:-dial2softphone}
+      TZ: ${TZ:-America/Argentina/Cordoba}
+      RTP_PORT_FROM: ${RTP_PORT_FROM:-}
+      RTP_PORT_TO: ${RTP_PORT_TO:-}
+      SIP_EXTERNAL_ADDR: ${SIP_EXTERNAL_ADDR:-}
+      SIP_EXTERNAL_PORT: ${SIP_EXTERNAL_PORT:-}
+      VOICEBOT_CALL_MODE: ${VOICEBOT_CALL_MODE:-}
+      OML_API_HOST: ${OML_API_HOST:-}
+      OML_USERNAME: ${OML_USERNAME:-}
+      OML_PASSWORD: ${OML_PASSWORD:-}
+      KAMAILIO_PSTN_HOSTNAME: ${KAMAILIO_PSTN_HOSTNAME:-}
+    volumes:
+      - ${TRUNKS_CONF:-/root/trunks.conf}:/etc/asterisk/pjsip_wizard.conf

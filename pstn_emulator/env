@@ -1,0 +1,33 @@
+# =============================================================================
+# PBX Emulator (PSTN Emulator) - Variables de entorno
+# =============================================================================
+# Copiar a .env antes de levantar:
+#   cp env .env
+# =============================================================================
+
+# Imagen de Docker
+PSTN_EMULATOR_IMG=pstn_emulator:local
+
+# Timezone del contenedor
+TZ=America/Argentina/Cordoba
+
+# Modo de atención de llamadas salientes desde OML hacia el emulador:
+#   default        -> atiende el 100% de las llamadas (saludo + música)
+#   dial2softphone -> deriva el 100% al softphone IAX2 de testing (1234567)
+#   test_dialer    -> 100% Answer (25% shortcall / 25% solo música / 50% hola+música)
+#   prod_dialer    -> mix outbound típico (AMD, NOANSWER, CONGESTION, SHORTCALL, humano)
+INBOUND_CALL_MODE=dial2softphone
+
+# --- Opcionales: RTP y NAT SIP (descomentar si se requiere) ---
+# RTP_PORT_FROM=10000
+# RTP_PORT_TO=20000
+# SIP_EXTERNAL_ADDR=
+# SIP_EXTERNAL_PORT=
+
+# --- Opcionales: Emulación de Voicebot (extensiones 10XX) ---
+# VOICEBOT_CALL_MODE=dial2softphone
+# OML_API_HOST=
+# OML_USERNAME=
+# OML_PASSWORD=
+
+KAMAILIO_PSTN_HOSTNAME=
