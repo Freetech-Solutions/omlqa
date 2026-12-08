@@ -177,6 +177,13 @@ send_call() {
     esac
 
     local sipp_target="${SIPP_TARGET:-127.0.0.1:5070}"
+    local sipp_local_port="${SIPP_LOCAL_PORT:-5065}"
+    local -a sipp_net_args=(-p "$sipp_local_port")
+    if [[ -n "${SIPP_LOCAL_IP:-}" ]]; then
+        sipp_net_args+=(-i "$SIPP_LOCAL_IP")
+    elif [[ "$sipp_target" == 127.0.0.1:* || "$sipp_target" == localhost:* ]]; then
+        sipp_net_args+=(-i 127.0.0.1)
+    fi
 
     # Sin intervalo (o 0): todas en el mismo segundo. Con intervalo: 1 llamada por periodo.
     local -a sipp_rate=(-r "$count")
@@ -187,8 +194,14 @@ send_call() {
         log "Sending ${count} call(s) to ${telephone} (duration=${duration})..."
     fi
 
+    local -a exec_args=()
+    if [[ ! -t 1 ]]; then
+        exec_args=(-T)
+    fi
+
     # -m total, -r llamadas por periodo, -rp periodo en ms, -l simultáneas, -d duración ms
-    docker_compose exec -T "$SERVICE_NAME" sipp -sn uac "$sipp_target" -s "$sipp_exten" -m "$count" "${sipp_rate[@]}" -d 60000 -l "$count" || {
+    docker_compose exec "${exec_args[@]}" "$SERVICE_NAME" \
+        sipp -sn uac "$sipp_target" "${sipp_net_args[@]}" -s "$sipp_exten" -m "$count" "${sipp_rate[@]}" -d 60000 -l "$count" || {
         error "Failed to send call"
         exit 1
     }
